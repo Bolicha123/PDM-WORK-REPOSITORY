@@ -1,0 +1,104 @@
+package pt.isel.pdm.droidmentor.screens.chat
+
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import pt.isel.pdm.droidmentor.domain.Message
+import pt.isel.pdm.droidmentor.domain.Role
+import pt.isel.pdm.droidmentor.ui.theme.DroidMentorTheme
+
+@RunWith(AndroidJUnit4::class)
+class ActiveChatScreenTests {
+
+    @get:Rule
+    val composeTestRule = createComposeRule()
+
+    private val sentMessages = mutableListOf<String>()
+    private var errorDismissed = false
+
+    private fun setScreen(state: ActiveChatUiState) {
+        composeTestRule.setContent {
+            DroidMentorTheme {
+                ActiveChatScreen(
+                    state = state,
+                    onSend = { sentMessages += it },
+                    onDismissError = { errorDismissed = true },
+                    onNavigateBack = {},
+                )
+            }
+        }
+    }
+
+    @Test
+    fun new_chat_shows_empty_state_and_send_is_disabled() {
+        setScreen(ActiveChatUiState())
+
+        composeTestRule.onNodeWithTag(EmptyChatTag).assertIsDisplayed()
+        composeTestRule.onNodeWithTag(SendButtonTag).assertIsNotEnabled()
+    }
+
+    @Test
+    fun typing_and_sending_delivers_the_text_and_clears_the_input() {
+        setScreen(ActiveChatUiState())
+
+        composeTestRule.onNodeWithTag(ChatInputTag).performTextInput("Olá mentor")
+        composeTestRule.onNodeWithTag(SendButtonTag).assertIsEnabled().performClick()
+
+        assertEquals(listOf("Olá mentor"), sentMessages)
+        composeTestRule.onNodeWithTag(SendButtonTag).assertIsNotEnabled()
+    }
+
+    @Test
+    fun messages_from_user_and_model_are_shown() {
+        setScreen(
+            ActiveChatUiState(
+                title = "Teste",
+                messages = listOf(
+                    Message(1, 1, Role.USER, "Pergunta", 0),
+                    Message(2, 1, Role.MODEL, "Resposta", 0),
+                ),
+            ),
+        )
+
+        composeTestRule.onAllNodesWithTag(UserMessageTag).assertCountEquals(1)
+        composeTestRule.onAllNodesWithTag(ModelMessageTag).assertCountEquals(1)
+        composeTestRule.onNodeWithTag(ModelMessageTag).assertTextContains("Resposta")
+    }
+
+    @Test
+    fun while_awaiting_reply_typing_indicator_is_shown_and_send_is_disabled() {
+        setScreen(
+            ActiveChatUiState(
+                messages = listOf(Message(1, 1, Role.USER, "Pergunta", 0)),
+                isAwaitingReply = true,
+            ),
+        )
+
+        composeTestRule.onNodeWithTag(TypingIndicatorTag).assertIsDisplayed()
+        composeTestRule.onNodeWithTag(ChatInputTag).performTextInput("Outra")
+        composeTestRule.onNodeWithTag(SendButtonTag).assertIsNotEnabled()
+    }
+
+    @Test
+    fun error_banner_is_shown_and_can_be_dismissed() {
+        setScreen(ActiveChatUiState(error = ChatError.UNKNOWN))
+
+        composeTestRule.onNodeWithTag(ErrorBannerTag).assertIsDisplayed()
+        composeTestRule.onNodeWithTag(DismissErrorButtonTag).performClick()
+
+        assertTrue(errorDismissed)
+    }
+}

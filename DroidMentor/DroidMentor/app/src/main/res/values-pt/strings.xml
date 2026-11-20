@@ -1,0 +1,46 @@
+<resources>
+    <!-- Comum -->
+    <string name="navigate_back">Voltar</string>
+    <string name="action_dismiss">Fechar</string>
+
+    <!-- Title -->
+    <string name="title_tagline">O teu mentor sénior de desenvolvimento Android</string>
+    <string name="title_chats">Conversas</string>
+    <string name="title_settings">Definições</string>
+    <string name="title_about">Sobre</string>
+
+    <!-- Chat history -->
+    <string name="history_title">Conversas</string>
+    <string name="history_new">Nova conversa</string>
+    <string name="history_empty">Ainda não tens conversas. Começa uma nova!</string>
+
+    <!-- Active chat -->
+    <string name="chat_new_title">Nova conversa</string>
+    <string name="chat_input_hint">Pergunta ao mentor…</string>
+    <string name="chat_send">Enviar</string>
+    <string name="chat_typing">O mentor está a escrever…</string>
+    <string name="chat_empty">Pergunta o que quiseres sobre desenvolvimento Android.</string>
+    <string name="chat_suggestion_1">Quando devo usar um ViewModel?</string>
+    <string name="chat_suggestion_2">Como lido com mudanças de configuração?</string>
+    <string name="chat_suggestion_3">Room ou DataStore?</string>
+    <string name="chat_error_unknown">Não foi possível obter resposta. Tenta novamente.</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Definições</string>
+    <string name="settings_current_key">Chave da API atual</string>
+    <string name="settings_no_key">Nenhuma chave configurada</string>
+    <string name="settings_new_key">Chave da API Gemini</string>
+    <string name="settings_show_key">Mostrar</string>
+    <string name="settings_hide_key">Ocultar</string>
+    <string name="settings_save">Guardar</string>
+    <string name="settings_remove">Remover chave</string>
+    <string name="settings_saved">Chave guardada</string>
+    <string name="settings_removed">Chave removida</string>
+    <string name="settings_info">A chave fica guardada apenas neste dispositivo. Podes criar uma em aistudio.google.com/apikey.</string>
+
+    <!-- About -->
+    <string name="about_title">Sobre</string>
+    <string name="about_version">Versão %1$s</string>
+    <string name="about_description">O DroidMentor é um cliente Bring Your Own Key da Gemini API que assume o papel de um mentor sénior de desenvolvimento Android.</string>
+    <string name="about_authors">Autores</string>
+</resources>
