@@ -4,6 +4,8 @@
     <!-- Common -->
     <string name="navigate_back">Back</string>
     <string name="action_dismiss">Dismiss</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_cancel">Cancel</string>
 
     <!-- Title -->
     <string name="title_tagline">Your senior Android development mentor</string>
@@ -15,6 +17,9 @@
     <string name="history_title">Conversations</string>
     <string name="history_new">New conversation</string>
     <string name="history_empty">No conversations yet. Start a new one!</string>
+    <string name="history_delete">Delete conversation</string>
+    <string name="history_delete_confirm_title">Delete conversation?</string>
+    <string name="history_delete_confirm_text">\"%1$s\" and all its messages will be permanently removed.</string>
 
     <!-- Active chat -->
     <string name="chat_new_title">New conversation</string>
@@ -25,6 +30,13 @@
     <string name="chat_suggestion_1">When should I use a ViewModel?</string>
     <string name="chat_suggestion_2">How do I handle configuration changes?</string>
     <string name="chat_suggestion_3">Room or DataStore?</string>
+    <string name="chat_offline">No internet connection. You can read your conversations, but new messages are unavailable.</string>
+    <string name="chat_error_offline">No internet connection. Try again when you are online.</string>
+    <string name="chat_error_no_api_key">No Gemini API key configured. Add one in Settings.</string>
+    <string name="chat_error_invalid_api_key">The Gemini API key is not valid. Check it in Settings.</string>
+    <string name="chat_error_rate_limited">Too many requests (HTTP 429). Wait a moment and try again.</string>
+    <string name="chat_error_server">The Gemini service is unavailable (server error). Try again later.</string>
+    <string name="chat_error_network">Could not reach the Gemini service. Check your connection and try again.</string>
     <string name="chat_error_unknown">Could not get a reply. Please try again.</string>
 
     <!-- Settings -->

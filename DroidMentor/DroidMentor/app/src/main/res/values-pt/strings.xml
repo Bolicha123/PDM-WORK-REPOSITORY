@@ -2,6 +2,8 @@
     <!-- Comum -->
     <string name="navigate_back">Voltar</string>
     <string name="action_dismiss">Fechar</string>
+    <string name="action_delete">Apagar</string>
+    <string name="action_cancel">Cancelar</string>
 
     <!-- Title -->
     <string name="title_tagline">O teu mentor sénior de desenvolvimento Android</string>
@@ -13,6 +15,9 @@
     <string name="history_title">Conversas</string>
     <string name="history_new">Nova conversa</string>
     <string name="history_empty">Ainda não tens conversas. Começa uma nova!</string>
+    <string name="history_delete">Apagar conversa</string>
+    <string name="history_delete_confirm_title">Apagar conversa?</string>
+    <string name="history_delete_confirm_text">\"%1$s\" e todas as suas mensagens serão removidas permanentemente.</string>
 
     <!-- Active chat -->
     <string name="chat_new_title">Nova conversa</string>
@@ -23,6 +28,13 @@
     <string name="chat_suggestion_1">Quando devo usar um ViewModel?</string>
     <string name="chat_suggestion_2">Como lido com mudanças de configuração?</string>
     <string name="chat_suggestion_3">Room ou DataStore?</string>
+    <string name="chat_offline">Sem ligação à internet. Podes consultar as conversas, mas não é possível enviar novas mensagens.</string>
+    <string name="chat_error_offline">Sem ligação à internet. Tenta novamente quando estiveres online.</string>
+    <string name="chat_error_no_api_key">Não há nenhuma chave da API Gemini configurada. Adiciona uma nas Definições.</string>
+    <string name="chat_error_invalid_api_key">A chave da API Gemini não é válida. Verifica-a nas Definições.</string>
+    <string name="chat_error_rate_limited">Demasiados pedidos (HTTP 429). Espera um pouco e tenta novamente.</string>
+    <string name="chat_error_server">O serviço Gemini está indisponível (erro do servidor). Tenta mais tarde.</string>
+    <string name="chat_error_network">Não foi possível contactar o serviço Gemini. Verifica a ligação e tenta novamente.</string>
     <string name="chat_error_unknown">Não foi possível obter resposta. Tenta novamente.</string>
 
     <!-- Settings -->

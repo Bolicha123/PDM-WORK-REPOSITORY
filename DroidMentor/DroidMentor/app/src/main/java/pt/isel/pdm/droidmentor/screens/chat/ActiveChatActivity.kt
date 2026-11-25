@@ -36,6 +36,8 @@ class ActiveChatActivity : ComponentActivity() {
             conversationId = conversationIdExtra,
             repository = dependencies.conversationRepository,
             mentor = dependencies.mentorService,
+            settings = dependencies.settingsRepository,
+            connectivity = dependencies.connectivityChecker,
         )
     }
 

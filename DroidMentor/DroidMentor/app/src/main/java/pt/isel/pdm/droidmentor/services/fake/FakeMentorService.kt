@@ -9,7 +9,7 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
- * Simulates the mentor until the Gemini API client is implemented (milestone 3).
+ * Simulated mentor, used in tests and previews (the app uses the Gemini API since milestone 3).
  *
  * - Waits [replyDelay] to simulate network latency (so the "typing" state can be seen).
  * - Answers with canned Android tips, chosen by the number of user messages in the history.

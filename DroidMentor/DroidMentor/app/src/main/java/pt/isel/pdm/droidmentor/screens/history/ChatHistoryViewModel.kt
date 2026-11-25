@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import pt.isel.pdm.droidmentor.domain.Conversation
 import pt.isel.pdm.droidmentor.services.ConversationRepository
 
@@ -18,12 +19,17 @@ sealed interface ChatHistoryUiState {
 }
 
 class ChatHistoryViewModel(
-    repository: ConversationRepository,
+    private val repository: ConversationRepository,
 ) : ViewModel() {
 
     val state: StateFlow<ChatHistoryUiState> = repository.getConversations()
         .map<List<Conversation>, ChatHistoryUiState> { ChatHistoryUiState.Loaded(it) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, ChatHistoryUiState.Loading)
+
+    /** Removes the conversation and all its messages. The list updates itself (it observes the repository). */
+    fun deleteConversation(conversation: Conversation) {
+        viewModelScope.launch { repository.deleteConversation(conversation.id) }
+    }
 
     companion object {
         fun factory(repository: ConversationRepository): ViewModelProvider.Factory =

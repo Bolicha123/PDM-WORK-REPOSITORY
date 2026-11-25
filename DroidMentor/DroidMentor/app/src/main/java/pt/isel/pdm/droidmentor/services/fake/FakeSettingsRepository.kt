@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import pt.isel.pdm.droidmentor.services.SettingsRepository
 
 /**
- * In-memory implementation of [SettingsRepository], used until DataStore is integrated (milestone 3).
+ * In-memory implementation of [SettingsRepository], used in unit tests (the app uses DataStore since milestone 3).
  */
 class FakeSettingsRepository(initialKey: String? = null) : SettingsRepository {
 

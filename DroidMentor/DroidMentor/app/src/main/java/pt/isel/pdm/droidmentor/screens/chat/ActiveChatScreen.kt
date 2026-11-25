@@ -24,6 +24,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -59,6 +60,7 @@ const val SendButtonTag = "chat_send_button"
 const val TypingIndicatorTag = "chat_typing_indicator"
 const val ErrorBannerTag = "chat_error_banner"
 const val DismissErrorButtonTag = "chat_dismiss_error_button"
+const val OfflineBannerTag = "chat_offline_banner"
 const val EmptyChatTag = "chat_empty"
 const val UserMessageTag = "chat_user_message"
 const val ModelMessageTag = "chat_model_message"
@@ -121,6 +123,9 @@ fun ActiveChatScreen(
                     }
                 }
             }
+
+            // Offline: conversations can still be read, but new interactions are unavailable
+            if (!state.isOnline) OfflineBanner()
 
             state.error?.let { ErrorBanner(error = it, onDismiss = onDismissError) }
 
@@ -221,6 +226,12 @@ private fun TypingIndicator() {
 @Composable
 private fun ErrorBanner(error: ChatError, onDismiss: () -> Unit) {
     val text = when (error) {
+        ChatError.OFFLINE -> stringResource(R.string.chat_error_offline)
+        ChatError.NO_API_KEY -> stringResource(R.string.chat_error_no_api_key)
+        ChatError.INVALID_API_KEY -> stringResource(R.string.chat_error_invalid_api_key)
+        ChatError.RATE_LIMITED -> stringResource(R.string.chat_error_rate_limited)
+        ChatError.SERVER -> stringResource(R.string.chat_error_server)
+        ChatError.NETWORK -> stringResource(R.string.chat_error_network)
         ChatError.UNKNOWN -> stringResource(R.string.chat_error_unknown)
     }
     Surface(
@@ -246,6 +257,28 @@ private fun ErrorBanner(error: ChatError, onDismiss: () -> Unit) {
                     contentDescription = stringResource(R.string.action_dismiss),
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun OfflineBanner() {
+    Surface(
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag(OfflineBannerTag),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+        ) {
+            Icon(imageVector = Icons.Filled.Info, contentDescription = null)
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(
+                text = stringResource(R.string.chat_offline),
+                style = MaterialTheme.typography.bodyMedium,
+            )
         }
     }
 }
@@ -314,7 +347,7 @@ private fun ActiveChatScreenPreview() {
 private fun EmptyActiveChatScreenPreview() {
     DroidMentorTheme {
         ActiveChatScreen(
-            state = ActiveChatUiState(error = ChatError.UNKNOWN),
+            state = ActiveChatUiState(error = ChatError.RATE_LIMITED, isOnline = false),
             onSend = {},
             onDismissError = {},
             onNavigateBack = {},

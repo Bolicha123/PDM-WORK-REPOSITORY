@@ -98,6 +98,15 @@ class ActiveChatScreenTests {
     }
 
     @Test
+    fun offline_banner_is_shown_and_send_is_disabled_when_offline() {
+        setScreen(ActiveChatUiState(isOnline = false))
+
+        composeTestRule.onNodeWithTag(OfflineBannerTag).assertIsDisplayed()
+        composeTestRule.onNodeWithTag(ChatInputTag).performTextInput("Olá")
+        composeTestRule.onNodeWithTag(SendButtonTag).assertIsNotEnabled()
+    }
+
+    @Test
     fun error_banner_is_shown_and_can_be_dismissed() {
         setScreen(ActiveChatUiState(error = ChatError.UNKNOWN))
 

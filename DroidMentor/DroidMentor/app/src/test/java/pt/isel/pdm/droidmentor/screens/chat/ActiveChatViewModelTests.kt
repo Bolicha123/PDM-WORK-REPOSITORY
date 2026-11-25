@@ -12,10 +12,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import pt.isel.pdm.droidmentor.MainDispatcherRule
+import pt.isel.pdm.droidmentor.domain.MentorException
 import pt.isel.pdm.droidmentor.domain.Message
 import pt.isel.pdm.droidmentor.domain.Role
+import pt.isel.pdm.droidmentor.services.ConnectivityChecker
+import pt.isel.pdm.droidmentor.services.ConversationRepository
 import pt.isel.pdm.droidmentor.services.MentorService
+import pt.isel.pdm.droidmentor.services.SettingsRepository
+import pt.isel.pdm.droidmentor.services.fake.FakeConnectivityChecker
 import pt.isel.pdm.droidmentor.services.fake.FakeConversationRepository
+import pt.isel.pdm.droidmentor.services.fake.FakeSettingsRepository
 import java.io.IOException
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -38,11 +44,19 @@ class ActiveChatViewModelTests {
         }
     }
 
+    private fun createViewModel(
+        repository: ConversationRepository = FakeConversationRepository(seed = false),
+        mentor: MentorService = StubMentorService(),
+        conversationId: Long? = null,
+        settings: SettingsRepository = FakeSettingsRepository(initialKey = "AIzaTestKey123456"),
+        connectivity: ConnectivityChecker = FakeConnectivityChecker(initiallyOnline = true),
+    ) = ActiveChatViewModel(conversationId, repository, mentor, settings, connectivity)
+
     @Test
     fun `sending in a new chat creates the conversation and stores both messages`() = runTest {
         val repository = FakeConversationRepository(seed = false)
         val mentor = StubMentorService(reply = "Usa um ViewModel.")
-        val sut = ActiveChatViewModel(null, repository, mentor)
+        val sut = createViewModel(repository, mentor)
 
         sut.send("O que é um ViewModel?")
         advanceUntilIdle()
@@ -63,7 +77,7 @@ class ActiveChatViewModelTests {
         repository.addMessage(id, Role.USER, "Room?")
         repository.addMessage(id, Role.MODEL, "Sim.")
 
-        val sut = ActiveChatViewModel(id, repository, StubMentorService())
+        val sut = createViewModel(repository, conversationId = id)
         advanceUntilIdle()
 
         assertEquals("Room", sut.state.value.title)
@@ -72,9 +86,8 @@ class ActiveChatViewModelTests {
 
     @Test
     fun `the whole history is sent to the mentor on each message`() = runTest {
-        val repository = FakeConversationRepository(seed = false)
         val mentor = StubMentorService()
-        val sut = ActiveChatViewModel(null, repository, mentor)
+        val sut = createViewModel(mentor = mentor)
 
         sut.send("primeira")
         advanceUntilIdle()
@@ -91,7 +104,7 @@ class ActiveChatViewModelTests {
     fun `blank messages are ignored`() = runTest {
         val repository = FakeConversationRepository(seed = false)
         val mentor = StubMentorService()
-        val sut = ActiveChatViewModel(null, repository, mentor)
+        val sut = createViewModel(repository, mentor)
 
         sut.send("   ")
         advanceUntilIdle()
@@ -102,10 +115,8 @@ class ActiveChatViewModelTests {
     }
 
     @Test
-    fun `a mentor failure shows an error and keeps the user message`() = runTest {
-        val repository = FakeConversationRepository(seed = false)
-        val mentor = StubMentorService(failure = IOException("offline"))
-        val sut = ActiveChatViewModel(null, repository, mentor)
+    fun `an unexpected mentor failure shows an error and keeps the user message`() = runTest {
+        val sut = createViewModel(mentor = StubMentorService(failure = IOException("boom")))
 
         sut.send("Olá")
         advanceUntilIdle()
@@ -118,11 +129,7 @@ class ActiveChatViewModelTests {
 
     @Test
     fun `dismissError clears the error`() = runTest {
-        val sut = ActiveChatViewModel(
-            null,
-            FakeConversationRepository(seed = false),
-            StubMentorService(failure = IOException()),
-        )
+        val sut = createViewModel(mentor = StubMentorService(failure = IOException()))
         sut.send("Olá")
         advanceUntilIdle()
 
@@ -134,12 +141,11 @@ class ActiveChatViewModelTests {
 
     @Test
     fun `while waiting for a reply the state says so and new messages are ignored`() = runTest {
-        val repository = FakeConversationRepository(seed = false)
         val pendingReply = CompletableDeferred<String>()
         val slowMentor = object : MentorService {
             override suspend fun generateReply(history: List<Message>) = pendingReply.await()
         }
-        val sut = ActiveChatViewModel(null, repository, slowMentor)
+        val sut = createViewModel(mentor = slowMentor)
 
         sut.send("primeira")
         advanceUntilIdle()
@@ -152,5 +158,70 @@ class ActiveChatViewModelTests {
 
         assertFalse(sut.state.value.isAwaitingReply)
         assertEquals(listOf("primeira", "resposta"), sut.state.value.messages.map { it.text })
+    }
+
+    // ---- Milestone 3: connectivity, API key and HTTP errors ----
+
+    @Test
+    fun `when offline nothing is stored, the mentor is not called and the error is OFFLINE`() = runTest {
+        val repository = FakeConversationRepository(seed = false)
+        val mentor = StubMentorService()
+        val sut = createViewModel(repository, mentor, connectivity = FakeConnectivityChecker(initiallyOnline = false))
+
+        sut.send("Olá")
+        advanceUntilIdle()
+
+        assertEquals(ChatError.OFFLINE, sut.state.value.error)
+        assertTrue(mentor.receivedHistories.isEmpty())
+        assertTrue(repository.getConversations().first().isEmpty())
+    }
+
+    @Test
+    fun `the state follows connectivity changes and sending is disabled while offline`() = runTest {
+        val connectivity = FakeConnectivityChecker(initiallyOnline = true)
+        val sut = createViewModel(connectivity = connectivity)
+        advanceUntilIdle()
+        assertTrue(sut.state.value.isOnline)
+        assertTrue(sut.state.value.canSend)
+
+        connectivity.setOnline(false)
+        advanceUntilIdle()
+
+        assertFalse(sut.state.value.isOnline)
+        assertFalse(sut.state.value.canSend)
+    }
+
+    @Test
+    fun `without an API key nothing is stored and the error is NO_API_KEY`() = runTest {
+        val repository = FakeConversationRepository(seed = false)
+        val mentor = StubMentorService()
+        val sut = createViewModel(repository, mentor, settings = FakeSettingsRepository(initialKey = null))
+
+        sut.send("Olá")
+        advanceUntilIdle()
+
+        assertEquals(ChatError.NO_API_KEY, sut.state.value.error)
+        assertTrue(mentor.receivedHistories.isEmpty())
+        assertTrue(repository.getConversations().first().isEmpty())
+        assertFalse(sut.state.value.isAwaitingReply)
+    }
+
+    @Test
+    fun `each mentor failure is shown with its own error`() = runTest {
+        val cases = mapOf(
+            MentorException.InvalidApiKey("bad key") to ChatError.INVALID_API_KEY,
+            MentorException.RateLimited() to ChatError.RATE_LIMITED,
+            MentorException.ServerError(500) to ChatError.SERVER,
+            MentorException.Network(IOException("timeout")) to ChatError.NETWORK,
+            MentorException.Unexpected("empty") to ChatError.UNKNOWN,
+        )
+
+        for ((failure, expected) in cases) {
+            val sut = createViewModel(mentor = StubMentorService(failure = failure))
+            sut.send("Olá")
+            advanceUntilIdle()
+            assertEquals("for ${failure::class.simpleName}", expected, sut.state.value.error)
+            assertFalse(sut.state.value.isAwaitingReply)
+        }
     }
 }

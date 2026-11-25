@@ -1,6 +1,7 @@
 package pt.isel.pdm.droidmentor.screens.history
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -40,6 +41,24 @@ class ChatHistoryViewModelTests {
 
         val state = sut.state.value as ChatHistoryUiState.Loaded
         assertEquals(listOf(first, second), state.conversations.map { it.id })
+    }
+
+    @Test
+    fun `deleting a conversation removes it and its messages`() = runTest {
+        val repository = FakeConversationRepository(seed = false)
+        val keep = repository.createConversation("Fica")
+        val remove = repository.createConversation("Sai")
+        repository.addMessage(remove, Role.USER, "mensagem a apagar")
+        val sut = ChatHistoryViewModel(repository)
+        advanceUntilIdle()
+
+        val toDelete = (sut.state.value as ChatHistoryUiState.Loaded).conversations.first { it.id == remove }
+        sut.deleteConversation(toDelete)
+        advanceUntilIdle()
+
+        val state = sut.state.value as ChatHistoryUiState.Loaded
+        assertEquals(listOf(keep), state.conversations.map { it.id })
+        assertTrue(repository.getMessages(remove).first().isEmpty())
     }
 
     @Test

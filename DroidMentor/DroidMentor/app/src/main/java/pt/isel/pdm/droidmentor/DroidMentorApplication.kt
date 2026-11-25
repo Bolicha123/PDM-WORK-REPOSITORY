@@ -2,12 +2,19 @@ package pt.isel.pdm.droidmentor
 
 import android.app.Activity
 import android.app.Application
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.cio.CIO
+import pt.isel.pdm.droidmentor.data.gemini.GeminiMentorService
+import pt.isel.pdm.droidmentor.data.gemini.createGeminiHttpClient
+import pt.isel.pdm.droidmentor.data.network.AndroidConnectivityChecker
+import pt.isel.pdm.droidmentor.data.room.DroidMentorDatabase
+import pt.isel.pdm.droidmentor.data.room.RoomConversationRepository
+import pt.isel.pdm.droidmentor.data.settings.DataStoreSettingsRepository
+import pt.isel.pdm.droidmentor.data.settings.settingsDataStore
+import pt.isel.pdm.droidmentor.services.ConnectivityChecker
 import pt.isel.pdm.droidmentor.services.ConversationRepository
 import pt.isel.pdm.droidmentor.services.MentorService
 import pt.isel.pdm.droidmentor.services.SettingsRepository
-import pt.isel.pdm.droidmentor.services.fake.FakeConversationRepository
-import pt.isel.pdm.droidmentor.services.fake.FakeMentorService
-import pt.isel.pdm.droidmentor.services.fake.FakeSettingsRepository
 
 /**
  * Contract for the application's dependencies. Activities only depend on this interface,
@@ -17,27 +24,41 @@ interface DependenciesContainer {
     val conversationRepository: ConversationRepository
     val mentorService: MentorService
     val settingsRepository: SettingsRepository
+    val connectivityChecker: ConnectivityChecker
 }
 
 /**
- * Service locator.
+ * Service locator. Each dependency is created once (lazily) and shared by all screens.
  *
- * Milestone 2: every dependency is a fake, in-memory implementation.
- * Milestone 3: replaced by Room ([ConversationRepository]), Ktor + Gemini API ([MentorService])
- * and DataStore ([SettingsRepository]). Only this class changes; screens stay untouched.
+ * - Conversations: Room (offline-first, single source of truth)
+ * - Mentor: Gemini API through Ktor + Kotlinx Serialization (stateless variant)
+ * - API key: DataStore
+ * - Network availability: ConnectivityManager
  */
 class DroidMentorApplication : Application(), DependenciesContainer {
 
-    override val conversationRepository: ConversationRepository by lazy {
-        FakeConversationRepository()
+    private val database: DroidMentorDatabase by lazy {
+        DroidMentorDatabase.create(this)
     }
 
-    override val mentorService: MentorService by lazy {
-        FakeMentorService()
+    private val httpClient: HttpClient by lazy {
+        createGeminiHttpClient(CIO.create())
+    }
+
+    override val conversationRepository: ConversationRepository by lazy {
+        RoomConversationRepository(database)
     }
 
     override val settingsRepository: SettingsRepository by lazy {
-        FakeSettingsRepository()
+        DataStoreSettingsRepository(settingsDataStore)
+    }
+
+    override val mentorService: MentorService by lazy {
+        GeminiMentorService(httpClient, settingsRepository)
+    }
+
+    override val connectivityChecker: ConnectivityChecker by lazy {
+        AndroidConnectivityChecker(this)
     }
 }
 

@@ -12,8 +12,8 @@ import pt.isel.pdm.droidmentor.services.ConversationRepository
 import java.util.concurrent.atomic.AtomicLong
 
 /**
- * In-memory implementation of [ConversationRepository], used until Room is integrated (milestone 3)
- * and in unit tests. Data is lost when the process ends.
+ * In-memory implementation of [ConversationRepository], used in unit tests
+ * (the app uses Room since milestone 3). Data is lost when the process ends.
  *
  * @param seed when true, starts with two sample conversations (useful for the demo).
  * @param clock source of timestamps, injectable so tests are deterministic.
@@ -63,6 +63,11 @@ class FakeConversationRepository(
             list.map { if (it.id == conversationId) it.copy(updatedAt = now) else it }
         }
         return message
+    }
+
+    override suspend fun deleteConversation(id: Long) {
+        conversations.update { list -> list.filterNot { it.id == id } }
+        messages.update { list -> list.filterNot { it.conversationId == id } }
     }
 
     private fun seedSampleData() {

@@ -10,15 +10,23 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -35,16 +43,22 @@ import pt.isel.pdm.droidmentor.ui.theme.DroidMentorTheme
 const val NewConversationButtonTag = "history_new_conversation_button"
 const val ConversationListTag = "history_conversation_list"
 const val EmptyHistoryTag = "history_empty"
+const val ConfirmDeleteButtonTag = "history_confirm_delete_button"
 
 fun conversationItemTag(id: Long) = "history_conversation_$id"
+fun deleteConversationButtonTag(id: Long) = "history_delete_$id"
 
 @Composable
 fun ChatHistoryScreen(
     state: ChatHistoryUiState,
     onConversationSelected: (Conversation) -> Unit,
     onNewConversation: () -> Unit,
+    onDeleteConversation: (Conversation) -> Unit,
     onNavigateBack: () -> Unit,
 ) {
+    // Conversation waiting for the user to confirm its deletion
+    var pendingDeletion by remember { mutableStateOf<Conversation?>(null) }
+
     Scaffold(
         topBar = {
             DroidMentorTopBar(
@@ -101,6 +115,7 @@ fun ChatHistoryScreen(
                         ConversationItem(
                             conversation = conversation,
                             onClick = { onConversationSelected(conversation) },
+                            onDelete = { pendingDeletion = conversation },
                         )
                         HorizontalDivider()
                     }
@@ -108,12 +123,37 @@ fun ChatHistoryScreen(
             }
         }
     }
+
+    pendingDeletion?.let { conversation ->
+        AlertDialog(
+            onDismissRequest = { pendingDeletion = null },
+            title = { Text(stringResource(R.string.history_delete_confirm_title)) },
+            text = { Text(stringResource(R.string.history_delete_confirm_text, conversation.title)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onDeleteConversation(conversation)
+                        pendingDeletion = null
+                    },
+                    modifier = Modifier.testTag(ConfirmDeleteButtonTag),
+                ) {
+                    Text(stringResource(R.string.action_delete))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeletion = null }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
 }
 
 @Composable
 private fun ConversationItem(
     conversation: Conversation,
     onClick: () -> Unit,
+    onDelete: () -> Unit,
 ) {
     ListItem(
         headlineContent = {
@@ -127,6 +167,17 @@ private fun ConversationItem(
                     DateUtils.MINUTE_IN_MILLIS,
                 ).toString(),
             )
+        },
+        trailingContent = {
+            IconButton(
+                onClick = onDelete,
+                modifier = Modifier.testTag(deleteConversationButtonTag(conversation.id)),
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Delete,
+                    contentDescription = stringResource(R.string.history_delete),
+                )
+            }
         },
         modifier = Modifier
             .clickable(onClick = onClick)
@@ -148,6 +199,7 @@ private fun ChatHistoryScreenPreview() {
             ),
             onConversationSelected = {},
             onNewConversation = {},
+            onDeleteConversation = {},
             onNavigateBack = {},
         )
     }

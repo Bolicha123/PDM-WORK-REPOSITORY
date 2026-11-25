@@ -35,6 +35,7 @@ class ChatHistoryActivity : ComponentActivity() {
                     state = state,
                     onConversationSelected = { ActiveChatActivity.navigateTo(this@ChatHistoryActivity, it.id) },
                     onNewConversation = { ActiveChatActivity.navigateTo(this@ChatHistoryActivity) },
+                    onDeleteConversation = viewModel::deleteConversation,
                     onNavigateBack = { finish() },
                 )
             }
