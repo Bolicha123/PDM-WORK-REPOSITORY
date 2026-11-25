@@ -4,7 +4,9 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -75,7 +77,10 @@ class ActiveChatScreenTests {
 
         composeTestRule.onAllNodesWithTag(UserMessageTag).assertCountEquals(1)
         composeTestRule.onAllNodesWithTag(ModelMessageTag).assertCountEquals(1)
-        composeTestRule.onNodeWithTag(ModelMessageTag).assertTextContains("Resposta")
+        // The text is a child of the bubble, so look for it inside the model bubble
+        composeTestRule
+            .onNode(hasText("Resposta") and hasAnyAncestor(hasTestTag(ModelMessageTag)))
+            .assertIsDisplayed()
     }
 
     @Test
