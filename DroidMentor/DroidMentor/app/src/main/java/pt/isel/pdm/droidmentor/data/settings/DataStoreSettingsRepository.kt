@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -17,21 +18,23 @@ import java.io.IOException
 val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
 private val API_KEY = stringPreferencesKey("gemini_api_key")
+private val ACTIVE_CONVERSATION_ID = longPreferencesKey("active_conversation_id")
 
 /**
- * [SettingsRepository] that stores the Gemini API key (BYOK) with DataStore,
+ * [SettingsRepository] that stores the Gemini API key (BYOK) and the active conversation with DataStore,
  * in the app's private storage, which other apps cannot read.
  */
 class DataStoreSettingsRepository(
     private val dataStore: DataStore<Preferences>,
 ) : SettingsRepository {
 
-    override val apiKey: Flow<String?> = dataStore.data
+    private val preferences: Flow<Preferences> = dataStore.data
         .catch { e ->
-            // A corrupted or unreadable file behaves as "no key configured"
+            // A corrupted or unreadable file behaves as "nothing stored"
             if (e is IOException) emit(emptyPreferences()) else throw e
         }
-        .map { preferences -> preferences[API_KEY] }
+
+    override val apiKey: Flow<String?> = preferences.map { it[API_KEY] }
 
     override suspend fun saveApiKey(key: String) {
         dataStore.edit { preferences -> preferences[API_KEY] = key.trim() }
@@ -39,5 +42,14 @@ class DataStoreSettingsRepository(
 
     override suspend fun clearApiKey() {
         dataStore.edit { preferences -> preferences.remove(API_KEY) }
+    }
+
+    override val activeConversationId: Flow<Long?> = preferences.map { it[ACTIVE_CONVERSATION_ID] }
+
+    override suspend fun setActiveConversation(id: Long?) {
+        dataStore.edit { preferences ->
+            if (id == null) preferences.remove(ACTIVE_CONVERSATION_ID)
+            else preferences[ACTIVE_CONVERSATION_ID] = id
+        }
     }
 }
