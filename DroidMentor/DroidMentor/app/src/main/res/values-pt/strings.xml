@@ -36,6 +36,8 @@
     <string name="chat_error_server">O serviço Gemini está indisponível (erro do servidor). Tenta mais tarde.</string>
     <string name="chat_error_network">Não foi possível contactar o serviço Gemini. Verifica a ligação e tenta novamente.</string>
     <string name="chat_error_unknown">Não foi possível obter resposta. Tenta novamente.</string>
+    <string name="chat_edit_message">Editar mensagem</string>
+    <string name="chat_editing">A editar a mensagem. As respostas seguintes vão ser substituídas.</string>
 
     <!-- Settings -->
     <string name="settings_title">Definições</string>

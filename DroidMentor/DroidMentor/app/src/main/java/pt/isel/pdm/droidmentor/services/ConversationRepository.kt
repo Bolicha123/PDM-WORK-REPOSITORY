@@ -30,4 +30,13 @@ interface ConversationRepository {
 
     /** Removes a conversation and all its messages. */
     suspend fun deleteConversation(id: Long)
+
+    /**
+     * Conversation rewrite: replaces the text of the user message [messageId] with [newText]
+     * and removes every message that came after it, since those exchanges are no longer valid.
+     * Editing the first message also updates the conversation title.
+     *
+     * @throws IllegalArgumentException if the message does not exist or is not a user message.
+     */
+    suspend fun rewriteFrom(messageId: Long, newText: String)
 }

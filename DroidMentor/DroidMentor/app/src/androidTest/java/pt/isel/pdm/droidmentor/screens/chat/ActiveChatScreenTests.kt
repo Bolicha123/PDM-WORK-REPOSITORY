@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -30,6 +31,8 @@ class ActiveChatScreenTests {
 
     private val sentMessages = mutableListOf<String>()
     private var errorDismissed = false
+    private val editedMessages = mutableListOf<Message>()
+    private var editCancelled = false
 
     private fun setScreen(state: ActiveChatUiState) {
         composeTestRule.setContent {
@@ -39,6 +42,8 @@ class ActiveChatScreenTests {
                     onSend = { sentMessages += it },
                     onDismissError = { errorDismissed = true },
                     onNavigateBack = {},
+                    onEditMessage = { editedMessages += it },
+                    onCancelEdit = { editCancelled = true },
                 )
             }
         }
@@ -115,4 +120,46 @@ class ActiveChatScreenTests {
 
         assertTrue(errorDismissed)
     }
+
+    // --- Conversation rewrite ---
+
+    private val exchange = listOf(
+        Message(1, 1, Role.USER, "Pergunta", 0),
+        Message(2, 1, Role.MODEL, "Resposta", 0),
+    )
+
+    @Test
+    fun only_user_messages_have_an_edit_button() {
+        setScreen(ActiveChatUiState(title = "Teste", messages = exchange))
+
+        composeTestRule.onAllNodesWithTag(EditMessageButtonTag).assertCountEquals(1)
+    }
+
+    @Test
+    fun editing_a_message_puts_its_text_in_the_input() {
+        setScreen(ActiveChatUiState(title = "Teste", messages = exchange))
+
+        composeTestRule.onNodeWithTag(EditMessageButtonTag).performClick()
+
+        assertEquals(listOf(exchange[0]), editedMessages)
+        composeTestRule.onNodeWithTag(ChatInputTag).assertTextContains("Pergunta")
+    }
+
+    @Test
+    fun while_editing_the_banner_is_shown_and_can_be_cancelled() {
+        setScreen(ActiveChatUiState(title = "Teste", messages = exchange, editingMessageId = 1))
+
+        composeTestRule.onNodeWithTag(EditingBannerTag).assertIsDisplayed()
+        composeTestRule.onNodeWithTag(CancelEditButtonTag).performClick()
+
+        assertTrue(editCancelled)
+    }
+
+    @Test
+    fun messages_cannot_be_edited_while_waiting_for_a_reply() {
+        setScreen(ActiveChatUiState(title = "Teste", messages = exchange, isAwaitingReply = true))
+
+        composeTestRule.onNodeWithTag(EditMessageButtonTag).assertIsNotEnabled()
+    }
 }
+

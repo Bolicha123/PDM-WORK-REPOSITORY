@@ -24,6 +24,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.CircularProgressIndicator
@@ -64,6 +65,9 @@ const val OfflineBannerTag = "chat_offline_banner"
 const val EmptyChatTag = "chat_empty"
 const val UserMessageTag = "chat_user_message"
 const val ModelMessageTag = "chat_model_message"
+const val EditMessageButtonTag = "chat_edit_message_button"
+const val EditingBannerTag = "chat_editing_banner"
+const val CancelEditButtonTag = "chat_cancel_edit_button"
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -72,6 +76,8 @@ fun ActiveChatScreen(
     onSend: (String) -> Unit,
     onDismissError: () -> Unit,
     onNavigateBack: () -> Unit,
+    onEditMessage: (Message) -> Unit = {},
+    onCancelEdit: () -> Unit = {},
 ) {
     // Text being written; rememberSaveable keeps it across rotations
     var input by rememberSaveable { mutableStateOf("") }
@@ -115,7 +121,16 @@ fun ActiveChatScreen(
                             .testTag(MessagesListTag),
                     ) {
                         items(state.messages, key = { it.id }) { message ->
-                            MessageBubble(message)
+                            MessageBubble(
+                                message = message,
+                                isBeingEdited = message.id == state.editingMessageId,
+                                canEdit = state.canEdit,
+                                onEdit = {
+                                    // The original text goes to the input, where the user changes it
+                                    input = message.text
+                                    onEditMessage(message)
+                                },
+                            )
                         }
                         if (state.isAwaitingReply) {
                             item(key = "typing") { TypingIndicator() }
@@ -128,6 +143,15 @@ fun ActiveChatScreen(
             if (!state.isOnline) OfflineBanner()
 
             state.error?.let { ErrorBanner(error = it, onDismiss = onDismissError) }
+
+            if (state.isEditing) {
+                EditingBanner(
+                    onCancel = {
+                        input = ""
+                        onCancelEdit()
+                    },
+                )
+            }
 
             MessageInput(
                 value = input,
@@ -174,15 +198,40 @@ private fun EmptyChat(enabled: Boolean, onSuggestionSelected: (String) -> Unit) 
 }
 
 @Composable
-private fun MessageBubble(message: Message) {
+private fun MessageBubble(
+    message: Message,
+    isBeingEdited: Boolean = false,
+    canEdit: Boolean = false,
+    onEdit: () -> Unit = {},
+) {
     val isUser = message.role == Role.USER
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        // Only the user's own messages can be edited (conversation rewrite)
+        if (isUser) {
+            IconButton(
+                onClick = onEdit,
+                enabled = canEdit,
+                modifier = Modifier
+                    .size(36.dp)
+                    .testTag(EditMessageButtonTag),
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Edit,
+                    contentDescription = stringResource(R.string.chat_edit_message),
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
         Surface(
-            color = if (isUser) MaterialTheme.colorScheme.primaryContainer
-            else MaterialTheme.colorScheme.surfaceVariant,
+            color = when {
+                isBeingEdited -> MaterialTheme.colorScheme.tertiaryContainer
+                isUser -> MaterialTheme.colorScheme.primaryContainer
+                else -> MaterialTheme.colorScheme.surfaceVariant
+            },
             shape = RoundedCornerShape(
                 topStart = 16.dp,
                 topEnd = 16.dp,
@@ -255,6 +304,35 @@ private fun ErrorBanner(error: ChatError, onDismiss: () -> Unit) {
                 Icon(
                     imageVector = Icons.Filled.Close,
                     contentDescription = stringResource(R.string.action_dismiss),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditingBanner(onCancel: () -> Unit) {
+    Surface(
+        color = MaterialTheme.colorScheme.tertiaryContainer,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag(EditingBannerTag),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+        ) {
+            Icon(imageVector = Icons.Filled.Edit, contentDescription = null)
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(
+                text = stringResource(R.string.chat_editing),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(onClick = onCancel, modifier = Modifier.testTag(CancelEditButtonTag)) {
+                Icon(
+                    imageVector = Icons.Filled.Close,
+                    contentDescription = stringResource(R.string.action_cancel),
                 )
             }
         }

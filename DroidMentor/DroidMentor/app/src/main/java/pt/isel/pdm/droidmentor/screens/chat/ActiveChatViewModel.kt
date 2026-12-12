@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -59,10 +60,24 @@ data class ActiveChatUiState(
     val error: ChatError? = null,
     /** False when there is no network: new messages cannot be sent, old ones can still be read. */
     val isOnline: Boolean = true,
+    /** The user message being edited (conversation rewrite), or null when writing a new message. */
+    val editingMessageId: Long? = null,
 ) {
     /** A new message can only be sent when online and no reply is pending. */
     val canSend: Boolean get() = isOnline && !isAwaitingReply
+
+    val isEditing: Boolean get() = editingMessageId != null
+
+    /** User messages can be edited while no reply is pending. */
+    val canEdit: Boolean get() = !isAwaitingReply
 }
+
+/** State that belongs to the screen itself (not to the repository), combined into [ActiveChatUiState]. */
+private data class LocalChatState(
+    val isAwaitingReply: Boolean,
+    val error: ChatError?,
+    val editingMessageId: Long?,
+)
 
 /**
  * @param initialConversationId the conversation to show, or null for a new conversation.
@@ -81,6 +96,7 @@ class ActiveChatViewModel(
     private val conversationId = MutableStateFlow(initialConversationId)
     private val isAwaitingReply = MutableStateFlow(false)
     private val error = MutableStateFlow<ChatError?>(null)
+    private val editingMessageId = MutableStateFlow<Long?>(null)
 
     val state: StateFlow<ActiveChatUiState> = combine(
         conversationId.flatMapLatest { id ->
@@ -89,21 +105,35 @@ class ActiveChatViewModel(
         conversationId.flatMapLatest { id ->
             if (id == null) flowOf(emptyList()) else repository.getMessages(id)
         },
-        isAwaitingReply,
-        error,
+        combine(isAwaitingReply, error, editingMessageId) { awaiting, currentError, editing ->
+            LocalChatState(awaiting, currentError, editing)
+        },
         connectivity.online,
-    ) { conversation, messages, awaiting, currentError, online ->
+    ) { conversation, messages, local, online ->
         ActiveChatUiState(
             title = conversation?.title,
             messages = messages,
-            isAwaitingReply = awaiting,
-            error = currentError,
+            isAwaitingReply = local.isAwaitingReply,
+            error = local.error,
             isOnline = online,
+            editingMessageId = local.editingMessageId,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, ActiveChatUiState())
 
+    init {
+        // While this chat is open, its conversation is the active one: if the application is
+        // terminated without the user leaving the chat, it is reopened on the next launch.
+        // A new chat only becomes active once its first message creates the conversation.
+        viewModelScope.launch {
+            conversationId.filterNotNull().collect { id -> settings.setActiveConversation(id) }
+        }
+    }
+
     /**
      * Sends a user message and asks the mentor for a reply.
+     *
+     * When a message is being edited ([startEditing]), this is a conversation rewrite: the edited
+     * message replaces the original and every exchange after it is removed and replaced by the new reply.
      *
      * Before anything is stored, it verifies that there is network and an API key,
      * so no API call is attempted when it cannot succeed.
@@ -129,10 +159,19 @@ class ActiveChatViewModel(
                     return@launch
                 }
 
-                val id = conversationId.value
-                    ?: repository.createConversation(titleFrom(content)).also { conversationId.value = it }
+                val editedId = editingMessageId.value
+                val id = if (editedId != null) {
+                    // Conversation rewrite: the following exchanges are removed and replaced by the new reply
+                    repository.rewriteFrom(editedId, content)
+                    editingMessageId.value = null
+                    checkNotNull(conversationId.value)
+                } else {
+                    val existingOrNew = conversationId.value
+                        ?: repository.createConversation(titleFrom(content)).also { conversationId.value = it }
+                    repository.addMessage(existingOrNew, Role.USER, content)
+                    existingOrNew
+                }
 
-                repository.addMessage(id, Role.USER, content)
                 val history = repository.getMessages(id).first()
                 val reply = mentor.generateReply(history)
                 repository.addMessage(id, Role.MODEL, reply)
@@ -148,6 +187,32 @@ class ActiveChatViewModel(
 
     fun dismissError() {
         error.value = null
+    }
+
+    /**
+     * Starts editing the user message [messageId]: the next [send] rewrites the conversation from it.
+     * Mentor messages cannot be edited, and nothing can be edited while a reply is pending.
+     */
+    fun startEditing(messageId: Long) {
+        if (isAwaitingReply.value) return
+        val message = state.value.messages.find { it.id == messageId } ?: return
+        if (message.role != Role.USER) return
+        editingMessageId.value = messageId
+        error.value = null
+    }
+
+    /** Stops editing; the next [send] adds a new message at the end, as usual. */
+    fun cancelEditing() {
+        editingMessageId.value = null
+    }
+
+    /**
+     * Called when the user explicitly leaves the chat (back button or arrow):
+     * the conversation is no longer active, so it is not reopened on the next launch.
+     * It suspends until the change is saved, so the activity can finish right after.
+     */
+    suspend fun close() {
+        settings.setActiveConversation(null)
     }
 
     private fun Exception.toChatError(): ChatError = when (this) {

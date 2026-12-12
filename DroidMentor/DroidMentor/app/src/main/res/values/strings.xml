@@ -38,6 +38,8 @@
     <string name="chat_error_server">The Gemini service is unavailable (server error). Try again later.</string>
     <string name="chat_error_network">Could not reach the Gemini service. Check your connection and try again.</string>
     <string name="chat_error_unknown">Could not get a reply. Please try again.</string>
+    <string name="chat_edit_message">Edit message</string>
+    <string name="chat_editing">Editing message. The replies after it will be replaced.</string>
 
     <!-- Settings -->
     <string name="settings_title">Settings</string>

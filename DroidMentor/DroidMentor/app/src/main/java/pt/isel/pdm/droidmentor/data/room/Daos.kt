@@ -23,6 +23,9 @@ interface ConversationDao {
     @Query("UPDATE conversations SET updatedAt = :updatedAt WHERE id = :id")
     suspend fun touch(id: Long, updatedAt: Long)
 
+    @Query("UPDATE conversations SET title = :title WHERE id = :id")
+    suspend fun updateTitle(id: Long, title: String)
+
     @Query("DELETE FROM conversations WHERE id = :id")
     suspend fun delete(id: Long)
 }
@@ -42,4 +45,14 @@ interface MessageDao {
 
     @Query("DELETE FROM messages WHERE conversationId = :conversationId")
     suspend fun deleteAll(conversationId: Long)
+
+    @Query("SELECT * FROM messages WHERE id = :id")
+    suspend fun find(id: Long): MessageEntity?
+
+    @Query("UPDATE messages SET text = :text, timestamp = :timestamp WHERE id = :id")
+    suspend fun updateText(id: Long, text: String, timestamp: Long)
+
+    /** Removes the messages that come after [position] in the conversation (conversation rewrite). */
+    @Query("DELETE FROM messages WHERE conversationId = :conversationId AND position > :position")
+    suspend fun deleteAfter(conversationId: Long, position: Int)
 }

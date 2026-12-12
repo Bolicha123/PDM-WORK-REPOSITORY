@@ -8,6 +8,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -87,4 +88,62 @@ class RoomConversationRepositoryTests {
         val other = RoomConversationRepository(database)
         assertEquals(listOf("olá"), other.getMessages(id).first().map { it.text })
     }
+
+    // --- Conversation rewrite ---
+
+    @Test
+    fun rewriting_a_message_replaces_its_text_and_removes_the_following_messages() = runTest {
+        val id = sut.createConversation("a")
+        sut.addMessage(id, Role.USER, "a")
+        sut.addMessage(id, Role.MODEL, "r1")
+        val b = sut.addMessage(id, Role.USER, "b")
+        sut.addMessage(id, Role.MODEL, "r2")
+
+        sut.rewriteFrom(b.id, "b editada")
+
+        assertEquals(listOf("a", "r1", "b editada"), sut.getMessages(id).first().map { it.text })
+        assertEquals("a", sut.getConversation(id).first()?.title)
+    }
+
+    @Test
+    fun rewriting_the_first_message_also_updates_the_title() = runTest {
+        val id = sut.createConversation("Room?")
+        val first = sut.addMessage(id, Role.USER, "Room?")
+        sut.addMessage(id, Role.MODEL, "Sim.")
+
+        sut.rewriteFrom(first.id, "DataStore?")
+
+        assertEquals(listOf("DataStore?"), sut.getMessages(id).first().map { it.text })
+        assertEquals("DataStore?", sut.getConversation(id).first()?.title)
+    }
+
+    @Test
+    fun new_messages_after_a_rewrite_keep_the_order() = runTest {
+        val id = sut.createConversation("a")
+        val a = sut.addMessage(id, Role.USER, "a")
+        sut.addMessage(id, Role.MODEL, "r1")
+        sut.addMessage(id, Role.USER, "b")
+
+        sut.rewriteFrom(a.id, "a2")
+        sut.addMessage(id, Role.MODEL, "nova resposta")
+        sut.addMessage(id, Role.USER, "c")
+
+        assertEquals(listOf("a2", "nova resposta", "c"), sut.getMessages(id).first().map { it.text })
+    }
+
+    @Test
+    fun only_user_messages_can_be_rewritten() = runTest {
+        val id = sut.createConversation("a")
+        sut.addMessage(id, Role.USER, "a")
+        val reply = sut.addMessage(id, Role.MODEL, "r1")
+
+        try {
+            sut.rewriteFrom(reply.id, "outra")
+            fail("Expected IllegalArgumentException")
+        } catch (e: IllegalArgumentException) {
+            // expected
+        }
+        assertEquals(listOf("a", "r1"), sut.getMessages(id).first().map { it.text })
+    }
 }
+

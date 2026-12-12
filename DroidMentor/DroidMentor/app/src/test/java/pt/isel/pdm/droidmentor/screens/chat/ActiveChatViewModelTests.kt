@@ -224,4 +224,148 @@ class ActiveChatViewModelTests {
             assertFalse(sut.state.value.isAwaitingReply)
         }
     }
+
+    // --- Active conversation (resumed when the app is launched again) ---
+
+    @Test
+    fun `opening an existing conversation marks it as the active one`() = runTest {
+        val repository = FakeConversationRepository(seed = false)
+        val id = repository.createConversation("Room")
+        val settings = FakeSettingsRepository(initialKey = "AIzaTestKey123456")
+
+        createViewModel(repository, conversationId = id, settings = settings)
+        advanceUntilIdle()
+
+        assertEquals(id, settings.activeConversationId.first())
+    }
+
+    @Test
+    fun `a new chat only becomes active when its first message creates the conversation`() = runTest {
+        val repository = FakeConversationRepository(seed = false)
+        val settings = FakeSettingsRepository(initialKey = "AIzaTestKey123456")
+        val sut = createViewModel(repository, settings = settings)
+        advanceUntilIdle()
+        assertNull(settings.activeConversationId.first())
+
+        sut.send("Olá")
+        advanceUntilIdle()
+
+        val created = repository.getConversations().first().single().id
+        assertEquals(created, settings.activeConversationId.first())
+    }
+
+    @Test
+    fun `closing the chat clears the active conversation`() = runTest {
+        val repository = FakeConversationRepository(seed = false)
+        val id = repository.createConversation("Room")
+        val settings = FakeSettingsRepository(initialKey = "AIzaTestKey123456")
+        val sut = createViewModel(repository, conversationId = id, settings = settings)
+        advanceUntilIdle()
+
+        sut.close()
+
+        assertNull(settings.activeConversationId.first())
+    }
+
+    // --- Conversation rewrite (edit a message and replace the following exchanges) ---
+
+    /** A conversation with two exchanges: "a" -> "r1", "b" -> "r2". */
+    private suspend fun twoExchanges(repository: FakeConversationRepository): List<Message> {
+        val id = repository.createConversation("a")
+        return listOf(
+            repository.addMessage(id, Role.USER, "a"),
+            repository.addMessage(id, Role.MODEL, "r1"),
+            repository.addMessage(id, Role.USER, "b"),
+            repository.addMessage(id, Role.MODEL, "r2"),
+        )
+    }
+
+    @Test
+    fun `editing the first message replaces it and every exchange after it`() = runTest {
+        val repository = FakeConversationRepository(seed = false)
+        val (a) = twoExchanges(repository)
+        val mentor = StubMentorService(reply = "nova resposta")
+        val sut = createViewModel(repository, mentor, conversationId = a.conversationId)
+        advanceUntilIdle()
+
+        sut.startEditing(a.id)
+        assertEquals(a.id, sut.state.value.editingMessageId)
+        sut.send("a editada")
+        advanceUntilIdle()
+
+        assertEquals(listOf("a editada", "nova resposta"), sut.state.value.messages.map { it.text })
+        assertEquals(listOf("a editada"), mentor.receivedHistories.single().map { it.text })
+        assertEquals("a editada", sut.state.value.title)
+        assertNull(sut.state.value.editingMessageId)
+    }
+
+    @Test
+    fun `editing a message in the middle keeps the exchanges before it`() = runTest {
+        val repository = FakeConversationRepository(seed = false)
+        val (a, _, b) = twoExchanges(repository)
+        val mentor = StubMentorService(reply = "nova resposta")
+        val sut = createViewModel(repository, mentor, conversationId = a.conversationId)
+        advanceUntilIdle()
+
+        sut.startEditing(b.id)
+        sut.send("b editada")
+        advanceUntilIdle()
+
+        assertEquals(listOf("a", "r1", "b editada", "nova resposta"), sut.state.value.messages.map { it.text })
+        // The mentor receives the history only up to the edited message
+        assertEquals(listOf("a", "r1", "b editada"), mentor.receivedHistories.single().map { it.text })
+        assertEquals("a", sut.state.value.title)
+    }
+
+    @Test
+    fun `mentor messages cannot be edited`() = runTest {
+        val repository = FakeConversationRepository(seed = false)
+        val (a, r1) = twoExchanges(repository)
+        val sut = createViewModel(repository, conversationId = a.conversationId)
+        advanceUntilIdle()
+
+        sut.startEditing(r1.id)
+
+        assertNull(sut.state.value.editingMessageId)
+    }
+
+    @Test
+    fun `cancelling the edit makes the next message a normal one at the end`() = runTest {
+        val repository = FakeConversationRepository(seed = false)
+        val (a) = twoExchanges(repository)
+        val sut = createViewModel(repository, conversationId = a.conversationId)
+        advanceUntilIdle()
+
+        sut.startEditing(a.id)
+        sut.cancelEditing()
+        assertFalse(sut.state.value.isEditing)
+        sut.send("c")
+        advanceUntilIdle()
+
+        assertEquals(listOf("a", "r1", "b", "r2", "c", "reply"), sut.state.value.messages.map { it.text })
+    }
+
+    @Test
+    fun `editing while offline changes nothing and keeps the edit open`() = runTest {
+        val repository = FakeConversationRepository(seed = false)
+        val (a) = twoExchanges(repository)
+        val mentor = StubMentorService()
+        val sut = createViewModel(
+            repository,
+            mentor,
+            conversationId = a.conversationId,
+            connectivity = FakeConnectivityChecker(initiallyOnline = false),
+        )
+        advanceUntilIdle()
+
+        sut.startEditing(a.id)
+        sut.send("a editada")
+        advanceUntilIdle()
+
+        assertEquals(ChatError.OFFLINE, sut.state.value.error)
+        assertEquals(listOf("a", "r1", "b", "r2"), sut.state.value.messages.map { it.text })
+        assertEquals(a.id, sut.state.value.editingMessageId)
+        assertTrue(mentor.receivedHistories.isEmpty())
+    }
 }
+

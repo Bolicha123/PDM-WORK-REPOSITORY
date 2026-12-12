@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.update
 import pt.isel.pdm.droidmentor.domain.Conversation
 import pt.isel.pdm.droidmentor.domain.Message
 import pt.isel.pdm.droidmentor.domain.Role
+import pt.isel.pdm.droidmentor.domain.titleFrom
 import pt.isel.pdm.droidmentor.services.ConversationRepository
 import java.util.concurrent.atomic.AtomicLong
 
@@ -68,6 +69,26 @@ class FakeConversationRepository(
     override suspend fun deleteConversation(id: Long) {
         conversations.update { list -> list.filterNot { it.id == id } }
         messages.update { list -> list.filterNot { it.conversationId == id } }
+    }
+
+    override suspend fun rewriteFrom(messageId: Long, newText: String) {
+        val message = requireNotNull(messages.value.find { it.id == messageId }) { "Unknown message $messageId" }
+        require(message.role == Role.USER) { "Only user messages can be edited" }
+        val now = clock()
+        // Messages are kept in insertion order, so "after" means a later index in the same conversation
+        val conversationMessages = messages.value.filter { it.conversationId == message.conversationId }
+        val position = conversationMessages.indexOf(message)
+        val removedIds = conversationMessages.drop(position + 1).map { it.id }.toSet()
+        messages.update { list ->
+            list.filterNot { it.id in removedIds }
+                .map { if (it.id == messageId) it.copy(text = newText, timestamp = now) else it }
+        }
+        conversations.update { list ->
+            list.map {
+                if (it.id != message.conversationId) it
+                else it.copy(title = if (position == 0) titleFrom(newText) else it.title, updatedAt = now)
+            }
+        }
     }
 
     private fun seedSampleData() {
